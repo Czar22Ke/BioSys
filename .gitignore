@@ -1,0 +1,19 @@
+# Compiled class file
+*.class
+
+# SQLite database
+*.db
+*.sqlite
+
+# Log file
+*.log
+
+# IDE folders and files
+.idea/
+.vscode/
+*.iml
+
+# Build output directories (Maven/Gradle/JavaFX)
+target/
+build/
+out/

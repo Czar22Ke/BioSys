@@ -1,0 +1,7 @@
+Name,Matric Number,Time In,Time Out,Status
+Buzzy G ,123456789,-,23:01:54,CHECK-OUT
+Yunnus sontan ,987654321,-,23:01:54,CHECK-OUT
+John Abruzzi,121212345,-,23:01:54,CHECK-OUT
+John Abruzzi,121212345,22:32:54,-,LATE
+Yunnus sontan ,987654321,22:26:08,-,PRESENT
+Buzzy G ,123456789,22:25:44,-,PRESENT
