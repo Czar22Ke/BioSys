@@ -77,7 +77,7 @@ public class DashboardScreen {
         Label tableHeader = new Label("Student Activity Log");
         tableHeader.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #34495e;");
 
-        Label tipLabel = new Label("💡 Tip: Double-click a student row to view full profile.");
+        Label tipLabel = new Label("💡 Tip: You can View student full profile.");
         tipLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #7f8c8d; -fx-font-style: italic;");
 
         TableView<AttendanceRow> table = new TableView<>();

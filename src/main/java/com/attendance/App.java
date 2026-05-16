@@ -56,7 +56,7 @@ public class App extends Application {
                 alert.show();
             } else {
                 // 3. CLEAN CONSTRUCTOR (No scanner passed!)
-                AttendanceScreen attendance = new AttendanceScreen(primaryStage, primaryStage.getScene());
+                AttendanceScreen attendance = new AttendanceScreen(primaryStage, primaryStage.getScene(), true);
                 UIHelper.changeScene(primaryStage, attendance.getView());
             }
         });

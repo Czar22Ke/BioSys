@@ -448,13 +448,13 @@ public static com.attendance.model.User getUserByMatric(String matricNo) {
     // --- RESET FOR NEXT CLASS ---
 
     public static void clearAttendanceLogs() {
-        String sql = "DELETE FROM attendance_logs"; // Keeps 'users' table, wipes 'logs'
+        String sql = "DELETE FROM attendance_logs";
 
         try (Connection conn = connect();
              Statement stmt = conn.createStatement()) {
             
             stmt.executeUpdate(sql);
-            System.out.println("Database cleared for next class.");
+            System.out.println("Success: All records cleared from attendance_logs.");
             
         } catch (SQLException e) {
             e.printStackTrace();

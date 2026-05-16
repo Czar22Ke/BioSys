@@ -127,7 +127,7 @@ public class AdminMenuScreen {
             if (DatabaseHandler.getCourseCode().equals("GENERAL")) {
                 showAlert("Warning", "You are using the default 'GENERAL' course code.\nIt is recommended to set a specific code (e.g., CSC 401).");
             }
-            AttendanceScreen attendance = new AttendanceScreen(stage,  mainScene);
+            AttendanceScreen attendance = new AttendanceScreen(stage, mainScene, false);
             UIHelper.changeScene(stage, attendance.getView());
         });
 
@@ -135,13 +135,13 @@ public class AdminMenuScreen {
         btnEndClass.getStyleClass().add("btn-danger");
         btnEndClass.setMinWidth(280);
         btnEndClass.setOnAction(e -> {
-            boolean success = ReportGenerator.exportToExcel();
-            if (success) {
-                showAlert("Success", "Report Saved for " + DatabaseHandler.getCourseCode());
-            } else {
-                showAlert("Error", "Export failed.");
-            }
-        });
+    boolean success = ReportGenerator.exportToExcel();
+    if (success) {
+        // NEW: Wipe the database AFTER saving the report!
+        DatabaseHandler.clearAttendanceLogs(); 
+        showAlert("Success", "Report Saved and Database Cleared!");
+    }
+});
 
         Button btnLogout = new Button("Logout");
 btnLogout.getStyleClass().add("btn-neutral");

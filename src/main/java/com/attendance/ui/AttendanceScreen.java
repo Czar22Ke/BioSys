@@ -1,5 +1,6 @@
 package com.attendance.ui;
 
+import com.attendance.App;
 import com.attendance.DatabaseHandler;
 import com.attendance.util.ScannerService;
 import com.attendance.model.User;
@@ -26,10 +27,12 @@ public class AttendanceScreen {
     private final Scene previousScene;
     private boolean isScanning = false;
     private final String ADMIN_PIN = "1234"; 
+    private final boolean isKioskMode;
 
-    public AttendanceScreen(Stage stage, Scene previousScene) {
+    public AttendanceScreen(Stage stage, Scene previousScene, boolean isKioskMode) {
         this.stage = stage;
         this.previousScene = previousScene;
+        this.isKioskMode = isKioskMode;
     }
 
     // CHANGED: Return Parent, Name getView
@@ -100,11 +103,20 @@ public class AttendanceScreen {
     // 2. Get the active window (using the fully qualified Node path to be safe)
     Stage activeStage = (Stage) ((javafx.scene.Node) e.getSource()).getScene().getWindow();
     
-    // 3. Create the BRAND NEW instance, using YOUR existing variables!
-    AdminMenuScreen freshAdminMenu = new AdminMenuScreen(activeStage, previousScene); 
-    
-    // 4. Swap the layout using your UIHelper
-    UIHelper.changeScene(activeStage, freshAdminMenu.getView()); 
+    // 3. SECURE ROUTING LOGIC
+    if (isKioskMode) {
+        // Route A: Came from the public Home Screen -> Send them back to Home!
+        App freshHome = new App();
+        try {
+            freshHome.start(activeStage); 
+        } catch (Exception ex) {
+            ex.printStackTrace();
+        }
+    } else {
+        // Route B: Came from the Admin Menu -> Safe to return to Admin Menu!
+        AdminMenuScreen freshAdminMenu = new AdminMenuScreen(activeStage, previousScene); 
+        UIHelper.changeScene(activeStage, freshAdminMenu.getView()); 
+    } 
 });
 
 

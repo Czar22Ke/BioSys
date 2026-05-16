@@ -39,7 +39,7 @@ public class ProfileModal {
         if (student.getStatus().contains("CHECK-OUT")) statusColor = "#f39c12"; // Orange
         lblStatus.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + statusColor + ";");
 
-        Label lblTime = new Label("In: " + student.getTimeIn() + "  |  Out: " + student.getTimeOut());
+        Label lblTime = new Label("In: " + student.getTimeIn());
         lblTime.setStyle("-fx-font-size: 13px; -fx-text-fill: #555;");
 
         Separator sep2 = new Separator();
