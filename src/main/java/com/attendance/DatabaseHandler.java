@@ -10,12 +10,14 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalTime;
 import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 
 public class DatabaseHandler {
-
+ 
 // --- ONLY ONE DEFINITION ALLOWED ---
     private static final String DB_URL = "jdbc:sqlite:attendance_system.db";
     private static java.time.LocalTime lateThreshold = java.time.LocalTime.of(8, 30);
@@ -339,6 +341,45 @@ public static com.attendance.model.User getUserByMatric(String matricNo) {
             e.printStackTrace();
         }
         return null;
+    }
+
+    /**
+     * Fetches all registered students from the users table.
+     */
+    public static List<String> getAllRegisteredUsers() {
+        List<String> userList = new ArrayList<>();
+        String sql = "SELECT matric_no, name FROM users ORDER BY name ASC";
+
+        try (Connection conn = connect();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            while (rs.next()) {
+                userList.add(rs.getString("name") + " (" + rs.getString("matric_no") + ")");
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return userList;
+    }
+
+    /**
+     * Fetches all registered students as an ObservableList of User objects for TableView.
+     */
+    public static ObservableList<User> getRegisteredUsersList() {
+        ObservableList<User> list = FXCollections.observableArrayList();
+        String sql = "SELECT matric_no, name FROM users ORDER BY name ASC";
+
+        try (Connection conn = connect();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            while (rs.next()) {
+                // Pass 0 for id and null for fingerprint as they aren't needed for the table display
+                list.add(new User(0, rs.getString("name"), rs.getString("matric_no"), null));
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return list;
     }
 
     public static java.util.List<String> getAllMatricNumbers() {

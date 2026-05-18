@@ -71,7 +71,18 @@ public class App extends Application {
             UIHelper.changeScene(primaryStage, login.getView());
         });
 
-        VBox menuBox = new VBox(20, titleLabel, statusLabel, btnAttendance, btnAdmin);
+        // --- EXIT BUTTON ---
+        Button btnExit = new Button("Exit System");
+        btnExit.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-weight: bold;");
+        btnExit.setMinWidth(250);
+        btnExit.setOnAction(e -> {
+            com.attendance.util.ScannerService.getInstance().close();
+            javafx.application.Platform.exit();
+            System.exit(0);
+        });
+
+
+        VBox menuBox = new VBox(20, titleLabel, statusLabel, btnAttendance, btnAdmin, btnExit);
         menuBox.setAlignment(Pos.CENTER);
         menuBox.setStyle("-fx-background-color: transparent; -fx-padding: 30;");
         

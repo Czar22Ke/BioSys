@@ -219,3 +219,4 @@ public class DashboardScreen {
         return new HBox(10, colorBox, text);
     }
 }
+ 

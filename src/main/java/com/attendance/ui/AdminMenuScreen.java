@@ -120,6 +120,14 @@ public class AdminMenuScreen {
             UIHelper.changeScene(stage, enrollment.getView());
         });
 
+        Button btnViewStudents = new Button("📋 View Registered Students");
+        btnViewStudents.getStyleClass().add("btn-neutral");
+        btnViewStudents.setMinWidth(280);
+        btnViewStudents.setOnAction(e -> {
+            RegisteredStudentsScreen registeredStudentsScreen = new RegisteredStudentsScreen(stage, mainScene);
+            UIHelper.changeScene(stage, registeredStudentsScreen.getView());
+        });
+
         Button btnManual = new Button("⚠️ Manual Attendance / Kiosk");
         btnManual.getStyleClass().add("btn-warning");
         btnManual.setMinWidth(280);
@@ -165,7 +173,7 @@ btnLogout.setOnAction(e -> {
     } 
 });
 
-        VBox layout = new VBox(15, header, sessionHeader, sessionBox, timeHeader, timeBox, sep, btnDashboard, btnRegister, btnManual, btnEndClass, btnLogout);
+        VBox layout = new VBox(15, header, sessionHeader, sessionBox, timeHeader, timeBox, sep, btnDashboard, btnRegister, btnViewStudents, btnManual, btnEndClass, btnLogout);
         layout.setAlignment(Pos.CENTER);
         layout.setStyle("-fx-padding: 20; -fx-background-color: transparent;"); 
         
