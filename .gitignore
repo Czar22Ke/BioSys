@@ -17,3 +17,27 @@
 target/
 build/
 out/
+
+# =========================
+# 4. CRITICAL SECURITY DATA
+# =========================
+# Ignore your SQLite database files (contains student info and hashes)
+*.db
+*.sqlite
+*.sqlite3
+
+# =========================
+# 3. OS JUNK FILES
+# =========================
+.DS_Store
+Thumbs.db
+
+# Ignore the actual physical fingerprint images
+/src/main/resources/FImages/
+*.bmp
+
+# =========================
+# 5. EXPORTED REPORTS
+# =========================
+reports/
+*.csv

@@ -1,0 +1,15 @@
+public static List<String> getAllRegisteredUsers() {
+        List<String> userList = new ArrayList<>();
+        String sql = "SELECT matric_no, name FROM users ORDER BY name ASC";
+
+        try (Connection conn = connect();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            while (rs.next()) {
+                userList.add(rs.getString("name") + " (" + rs.getString("matric_no") + ")");
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return userList;
+    }

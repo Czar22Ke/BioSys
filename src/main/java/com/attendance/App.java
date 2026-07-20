@@ -31,7 +31,7 @@ public class App extends Application {
 
         // 2. WAKE UP THE VAULT AND INITIALIZE THE HARDWARE
         if (ScannerService.getInstance().initialize()) {
-            statusLabel.setText("System Ready (Simulation Mode)");
+            statusLabel.setText("System Ready");
             statusLabel.setStyle("-fx-text-fill: #2ecc71; -fx-font-weight: bold;"); 
         } else {
             statusLabel.setText("Hardware Error");

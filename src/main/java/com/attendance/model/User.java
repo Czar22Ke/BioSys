@@ -1,8 +1,7 @@
 package com.attendance.model;
 
 /**
- * Robust User Model.
- * Includes 'int id' to match the Database Primary Key.
+ * Robust User Record.
+ * Updated to match the offline SQLite Database Schema.
  */
-public record User(int id, String name, String matricNo, byte[] fingerprintTemplate) {
-}
+public record User(String matricNo, String name, String gender, byte[] fingerprintTemplate, String imagePath) {}

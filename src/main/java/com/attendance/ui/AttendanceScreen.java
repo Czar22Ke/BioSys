@@ -26,6 +26,7 @@ public class AttendanceScreen {
     // private final BiometricScanner scanner;
     private final Scene previousScene;
     private boolean isScanning = false;
+    private com.digitalpersona.uareu.Reader activeReader;
     private final String ADMIN_PIN = "1234"; 
     private final boolean isKioskMode;
 
@@ -52,14 +53,14 @@ public class AttendanceScreen {
 
         // 2. INPUTS
         TextField matricInput = new TextField();
-        matricInput.setPromptText("Enter Matric No (Simulates Finger)");
+        matricInput.setPromptText("Enter Matric No: ");
         matricInput.setMaxWidth(300);
 
         CheckBox checkOutMode = new CheckBox("Enable Check-Out Mode");
         checkOutMode.setStyle("-fx-font-size: 14px; -fx-text-fill: #555;");
 
         // 3. SCAN BUTTON
-        Button bioScanBtn = new Button("🖐️ Touch Sensor (Simulate)");
+        Button bioScanBtn = new Button("🖐️Please Touch Sensor");
         bioScanBtn.getStyleClass().add("btn-primary");
         bioScanBtn.setMinWidth(300);
         bioScanBtn.setDefaultButton(true);
@@ -92,21 +93,22 @@ public class AttendanceScreen {
         });
 
        Button backBtn = new Button("Back to Menu");
-        backBtn.getStyleClass().add("btn-neutral");
+backBtn.getStyleClass().add("btn-neutral");
 
-       backBtn.setOnAction(e -> {
-    System.out.println("Navigating back to a fresh Admin Menu...");
+backBtn.setOnAction(e -> {
+    System.out.println("Navigating back to a fresh Menu...");
     
-    // 1. CRITICAL: Free up the USB port before you leave!
-    com.attendance.util.ScannerService.getInstance().close(); 
+    // 1. CRITICAL: Break the pipeline loop and turn off the hardware LED!
+    // (If statusLabel is not accessible in this part of your code, you can just pass 'null')
+    stopAttendancePipeline(statusLabel); 
     
     // 2. Get the active window (using the fully qualified Node path to be safe)
-    Stage activeStage = (Stage) ((javafx.scene.Node) e.getSource()).getScene().getWindow();
+    javafx.stage.Stage activeStage = (javafx.stage.Stage) ((javafx.scene.Node) e.getSource()).getScene().getWindow();
     
     // 3. SECURE ROUTING LOGIC
     if (isKioskMode) {
         // Route A: Came from the public Home Screen -> Send them back to Home!
-        App freshHome = new App();
+        com.attendance.App freshHome = new com.attendance.App();
         try {
             freshHome.start(activeStage); 
         } catch (Exception ex) {
@@ -114,11 +116,14 @@ public class AttendanceScreen {
         }
     } else {
         // Route B: Came from the Admin Menu -> Safe to return to Admin Menu!
-        AdminMenuScreen freshAdminMenu = new AdminMenuScreen(activeStage, previousScene); 
-        UIHelper.changeScene(activeStage, freshAdminMenu.getView()); 
-    } 
-});
+        // Route B: Came from the Admin Menu -> Safe to return to Admin Menu!
+com.attendance.ui.AdminMenuScreen freshAdminMenu = new com.attendance.ui.AdminMenuScreen(activeStage, previousScene); 
 
+// Swap the internal UI without destroying the actual window (Scene)
+javafx.scene.Parent newRoot = (javafx.scene.Parent) freshAdminMenu.getView();
+activeStage.getScene().setRoot(newRoot);
+    }
+});
 
         // 5. LAYOUT CONTAINER (Foreground)
         VBox foregroundContent = new VBox(15, header, courseLabel, statusLabel, nameDisplay, matricInput, checkOutMode, bioScanBtn, sep, adminLabel, adminPinField, manualBtn, backBtn);
@@ -134,67 +139,170 @@ public class AttendanceScreen {
     }
 
     // (processAttendance method remains the same as your code)
-    private void processAttendance(String matric, boolean isManual, Label statusLabel, Label nameDisplay, boolean isCheckOut) {
-        // ... (Paste your existing processAttendance logic here) ...
-         if (isScanning) return;
+    public void processAttendance(String matric, boolean isManual, Label statusLabel, Label nameDisplay, boolean isCheckOut) {
+    if (isScanning) return; // Prevent double-clicks
+
+    if (isManual) {
+        // ==========================================
+        // MANUAL ENTRY MODE (Single-Shot Lookup)
+        // ==========================================
         if (matric.isEmpty()) {
             statusLabel.setText("⚠️ Enter Matric No First");
             statusLabel.setStyle("-fx-text-fill: orange; -fx-font-size: 16px;");
             return;
         }
 
-        isScanning = true;
-        statusLabel.setText("Processing...");
+        statusLabel.setText("Processing Manual Entry...");
         statusLabel.setStyle("-fx-text-fill: blue; -fx-font-size: 16px;");
+        
+        // Run database query on a background thread
+        new Thread(() -> {
+            com.attendance.model.User user = DatabaseHandler.getUserByMatric(matric);
+            handleAttendanceUI(user, true, isCheckOut, statusLabel, nameDisplay);
+        }).start();
+
+    } else {
+        // ==========================================
+        // HARDWARE PIPELINE MODE (Continuous Loop)
+        // ==========================================
+        isScanning = true;
+        DatabaseHandler.loadVerificationCache(); // Pre-load RAM for instant matching
+        
+        String modeText = isCheckOut ? "CHECK-OUT" : "CHECK-IN";
+        statusLabel.setText("🔵 " + modeText + " Pipeline Active. Waiting for fingerprints...");
+        statusLabel.setStyle("-fx-text-fill: #3498db; -fx-font-weight: bold; -fx-font-size: 16px;");
+        nameDisplay.setText("---");
 
         new Thread(() -> {
             try {
-                Thread.sleep(500);
-                User user = DatabaseHandler.getUserByMatric(matric);
+                // 1. Initialize Hardware
+                com.digitalpersona.uareu.ReaderCollection readers = com.digitalpersona.uareu.UareUGlobal.GetReaderCollection();
+                readers.GetReaders();
 
-                Platform.runLater(() -> {
-                    if (user != null) {
-                        String requestMode = isCheckOut ? "CHECK-OUT" : "CHECK-IN";
-                        
-                        // 1. CALL DB AND GET RESULT
-                        String result = DatabaseHandler.logAttendance(user.matricNo(), requestMode);
-
-                        // 2. UPDATE UI BASED ON RESULT
-                        if (result.equals("DUPLICATE")) {
-                            nameDisplay.setText(user.name());
-                            statusLabel.setText("Already Signed In! ⚠️");
-                            statusLabel.setStyle("-fx-text-fill: #f39c12; -fx-font-weight: bold; -fx-font-size: 18px;");
-                        
-                        } else if (result.equals("CHECK-OUT")) {
-                            nameDisplay.setText(user.name());
-                            statusLabel.setText("Checked Out (Goodbye!) 👋");
-                            statusLabel.setStyle("-fx-text-fill: #e67e22; -fx-font-weight: bold; -fx-font-size: 18px;");
-
-                        } else if (result.equals("LATE")) {
-                            nameDisplay.setText(user.name());
-                            statusLabel.setText("Marked LATE ⚠️");
-                            statusLabel.setStyle("-fx-text-fill: #e74c3c; -fx-font-weight: bold; -fx-font-size: 18px;");
-
-                        } else if (result.equals("PRESENT")) {
-                            nameDisplay.setText(user.name());
-                            String msg = isManual ? "Present (Manual) ✅" : "Present ✅";
-                            statusLabel.setText(msg);
-                            statusLabel.setStyle("-fx-text-fill: #2ecc71; -fx-font-weight: bold; -fx-font-size: 18px;");
-
-                        } else {
-                            statusLabel.setText("Database Error ❌");
-                        }
-
-                    } else {
-                        statusLabel.setText("User Not Found ❌");
+                if (readers.isEmpty()) {
+                    Platform.runLater(() -> {
+                        statusLabel.setText("❌ Error: No scanner detected.");
                         statusLabel.setStyle("-fx-text-fill: #c0392b; -fx-font-weight: bold; -fx-font-size: 18px;");
-                        nameDisplay.setText("---");
+                        isScanning = false;
+                    });
+                    return;
+                }
+
+                activeReader = readers.get(0);
+                activeReader.Open(com.digitalpersona.uareu.Reader.Priority.EXCLUSIVE);
+                int nativeDPI = activeReader.GetCapabilities().resolutions[0];
+
+                // 2. The Continuous Pipeline Loop
+                while (isScanning) {
+                    com.digitalpersona.uareu.Reader.CaptureResult captureResult = activeReader.Capture(
+                        com.digitalpersona.uareu.Fid.Format.ANSI_381_2004, 
+                        com.digitalpersona.uareu.Reader.ImageProcessing.IMG_PROC_DEFAULT, 
+                        nativeDPI, 
+                        -1
+                    );
+
+                    if (captureResult.quality != com.digitalpersona.uareu.Reader.CaptureQuality.GOOD) {
+                        Platform.runLater(() -> {
+                            statusLabel.setText("⚠️ Poor scan quality. Try again.");
+                            statusLabel.setStyle("-fx-text-fill: orange; -fx-font-size: 16px;");
+                        });
+                        continue; 
                     }
+
+                    // 3. Match Fingerprint in RAM
+                    com.digitalpersona.uareu.Engine engine = com.digitalpersona.uareu.UareUGlobal.GetEngine();
+                    com.digitalpersona.uareu.Fmd liveFmd = engine.CreateFmd(captureResult.image, com.digitalpersona.uareu.Fmd.Format.ANSI_378_2004);
+                    
+                    com.attendance.model.User matchedStudent = DatabaseHandler.verifyLiveFingerprint(liveFmd.getData());
+
+                    // 4. Process result and update UI
+                    handleAttendanceUI(matchedStudent, false, isCheckOut, statusLabel, nameDisplay);
+
+                    // 5. Briefly pause the thread so the same student doesn't trigger 2 scans
+                    if (matchedStudent != null) {
+                        Thread.sleep(1500); 
+                    } else {
+                        Thread.sleep(1000);
+                    }
+                }
+            } catch (Exception e) {
+                Platform.runLater(() -> {
+                    statusLabel.setText("Scanner Stopped.");
                     isScanning = false;
                 });
-            } catch (Exception ex) {
-                Platform.runLater(() -> isScanning = false);
+            } finally {
+                isScanning = false;
+                try {
+                    if (activeReader != null) activeReader.Close();
+                } catch (Exception ex) {}
             }
         }).start();
     }
+}
+
+// ==========================================
+// SHARED UI HELPER METHOD (Preserves your old logic exactly)
+// ==========================================
+private void handleAttendanceUI(com.attendance.model.User user, boolean isManual, boolean isCheckOut, Label statusLabel, Label nameDisplay) {
+    Platform.runLater(() -> {
+        if (user != null) {
+            String requestMode = isCheckOut ? "CHECK-OUT" : "CHECK-IN";
+            
+            // Log to database (Synchronous DB write is safe here because we are on a background thread!)
+            String result = DatabaseHandler.logAttendance(user.matricNo(), requestMode);
+
+            nameDisplay.setText(user.name());
+
+            if (result.equals("DUPLICATE")) {
+                statusLabel.setText("Already Signed In! ⚠️");
+                statusLabel.setStyle("-fx-text-fill: #f39c12; -fx-font-weight: bold; -fx-font-size: 18px;");
+            } else if (result.equals("CHECK-OUT")) {
+                statusLabel.setText("Checked Out (Goodbye!) 👋");
+                statusLabel.setStyle("-fx-text-fill: #e67e22; -fx-font-weight: bold; -fx-font-size: 18px;");
+            } else if (result.equals("LATE")) {
+                statusLabel.setText("Marked LATE ⚠️");
+                statusLabel.setStyle("-fx-text-fill: #e74c3c; -fx-font-weight: bold; -fx-font-size: 18px;");
+            } else if (result.equals("PRESENT")) {
+                String msg = isManual ? "Present (Manual) ✅" : "Present ✅";
+                statusLabel.setText(msg);
+                statusLabel.setStyle("-fx-text-fill: #2ecc71; -fx-font-weight: bold; -fx-font-size: 18px;");
+            } else {
+                statusLabel.setText("Database Error ❌");
+            }
+        } else {
+            statusLabel.setText("User Not Found ❌");
+            statusLabel.setStyle("-fx-text-fill: #c0392b; -fx-font-weight: bold; -fx-font-size: 18px;");
+            nameDisplay.setText("---");
+        }
+        
+        // If it was a manual entry, unlock the button immediately
+        if (isManual) {
+            isScanning = false; 
+        }
+    });
+}
+
+
+// Add "javafx.scene.control.Label statusLabel" inside the parentheses
+public void stopAttendancePipeline(javafx.scene.control.Label statusLabel) {
+    isScanning = false; // This instantly breaks the while-loop
+    try {
+        if (activeReader != null) {
+            activeReader.CancelCapture(); // Interrupts the waiting hardware
+            activeReader.Close();         // Turns off the LED
+        }
+    } catch (Exception e) {
+        System.out.println("Hardware closed.");
+    }
+    
+    // Safety check so it doesn't crash if no label is provided
+    if (statusLabel != null) {
+        Platform.runLater(() -> {
+            statusLabel.setText("🛑 Scanner Offline.");
+            statusLabel.setStyle("-fx-text-fill: #7f8c8d;");
+        });
+    }
+}
+
+
 }

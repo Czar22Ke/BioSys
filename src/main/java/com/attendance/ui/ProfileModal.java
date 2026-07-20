@@ -1,6 +1,6 @@
 package com.attendance.ui;
 
-import com.attendance.DatabaseHandler; // Import Handler
+import com.attendance.DatabaseHandler;
 import com.attendance.model.AttendanceRow;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -8,7 +8,10 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.Separator;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Circle;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
@@ -19,7 +22,31 @@ public class ProfileModal {
         window.initModality(Modality.APPLICATION_MODAL);
         window.setTitle("Student Profile");
 
-        // 1. Header Info
+        // --- NEW: AVATAR IMAGE LOGIC ---
+        // 1. Fetch gender from the database using the Matric Number
+        String gender = DatabaseHandler.getStudentGender(student.getMatricNo());
+        
+        // 2. Select the correct image path
+        String imagePath = gender.equalsIgnoreCase("Female") ? "/images/female_avatar.png" : "/images/male_avatar.png";
+        
+        // 3. Build the ImageView
+        ImageView avatarView = new ImageView();
+        try {
+            Image avatarImg = new Image(ProfileModal.class.getResourceAsStream(imagePath));
+            avatarView.setImage(avatarImg);
+            avatarView.setFitWidth(100);
+            avatarView.setFitHeight(100);
+            avatarView.setPreserveRatio(true);
+            
+            // Optional UI Polish: Make the image perfectly circular
+            Circle clip = new Circle(50, 50, 50);
+            avatarView.setClip(clip);
+        } catch (Exception e) {
+            System.out.println("⚠️ Could not load avatar image: " + imagePath);
+        }
+        // -------------------------------
+
+        // Header Info
         Label lblName = new Label(student.getName());
         lblName.setStyle("-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
 
@@ -28,7 +55,7 @@ public class ProfileModal {
 
         Separator sep1 = new Separator();
 
-        // 2. Today's Status
+        // Today's Status
         Label lblStatusHeader = new Label("Today's Activity");
         lblStatusHeader.setStyle("-fx-font-weight: bold;");
         
@@ -44,25 +71,19 @@ public class ProfileModal {
 
         Separator sep2 = new Separator();
 
-        // 3. Historical Stats (NEW FEATURE)
+        // Historical Stats
         Label lblHistoryHeader = new Label("Attendance Record: " + student.getCourseCode());
         lblHistoryHeader.setStyle("-fx-font-weight: bold; -fx-text-fill: #34495e;");
 
-        // Fetch the stats string from DB
         String statsText = DatabaseHandler.getHistoricalStats(student.getMatricNo(), student.getCourseCode());
-
-        
-        
         
         Label lblStats = new Label(statsText);
         lblStats.setStyle("-fx-font-size: 15px; -fx-text-fill: #2980b9; -fx-font-weight: bold;");
 
-
-        // --- NEW: ELIGIBILITY CHECK ---
+        // ELIGIBILITY CHECK
         Label lblEligible = new Label();
         double percentage = 0.0;
         
-        // Extract number from string "4 / 5 (80.0%)"
         if (statsText.contains("%")) {
             try {
                 String pct = statsText.substring(statsText.indexOf("(") + 1, statsText.indexOf("%"));
@@ -77,12 +98,10 @@ public class ProfileModal {
             lblEligible.setText("⚠️ NOT ELIGIBLE (<70%)");
             lblEligible.setStyle("-fx-text-fill: white; -fx-background-color: #e74c3c; -fx-padding: 5; -fx-font-weight: bold; -fx-background-radius: 5;");
         }
-        // ------------------------------
 
-        // Optional: Progress Bar for Visual Flair
+        // Progress Bar
         ProgressBar pb = new ProgressBar();
         pb.setPrefWidth(200);
-        // Parse the percentage for the bar (simple extraction)
         double progress = 0;
         if (statsText.contains("%")) {
             try {
@@ -91,19 +110,21 @@ public class ProfileModal {
             } catch (Exception e) {}
         }
         pb.setProgress(progress);
-        pb.setStyle("-fx-accent: #2ecc71;"); // Green bar
+        pb.setStyle("-fx-accent: #2ecc71;");
 
         Button closeBtn = new Button("Close Profile");
         closeBtn.getStyleClass().add("btn-neutral");
         closeBtn.setOnAction(e -> window.close());
 
-        VBox layout = new VBox(12, lblName, lblMatric, sep1, 
+        // --- NEW: Added avatarView to the top of the VBox ---
+        VBox layout = new VBox(12, avatarView, lblName, lblMatric, sep1, 
                                lblStatusHeader, lblStatus, lblTime, sep2, 
-                               lblHistoryHeader, lblStats, pb, closeBtn);
+                               lblHistoryHeader, lblStats, lblEligible, pb, closeBtn);
         layout.setAlignment(Pos.CENTER);
         layout.setStyle("-fx-padding: 25; -fx-background-color: white; -fx-border-color: #bdc3c7; -fx-border-width: 1;");
 
-        Scene scene = new Scene(layout, 350, 420);
+        // Adjusted height to fit the new avatar image
+        Scene scene = new Scene(layout, 350, 550);
         scene.getStylesheets().add(ProfileModal.class.getResource("/styles.css").toExternalForm());
 
         window.setScene(scene);

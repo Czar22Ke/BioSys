@@ -54,24 +54,33 @@ public class AdminLoginScreen {
 
         Button backBtn = new Button("Back");
         backBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: #7f8c8d; -fx-underline: true; -fx-cursor: hand;");
-backBtn.setOnAction(e -> {
-    System.out.println("Canceling login...");
-    
-    // 1. Safely tell the global scanner to stop
-    ScannerService.getInstance().close(); 
-    
-    // 2. Get the live window
-    Stage activeStage = (Stage) ((javafx.scene.Node) e.getSource()).getScene().getWindow();
-    
-    // 3. Spin up a fresh home screen using App's built-in start() method
-    App freshHome = new App();
-    try {
-        freshHome.start(activeStage); // This does all the scene swapping automatically!
-    } catch (Exception ex) {
-        System.out.println("Error returning to home screen: " + ex.getMessage());
-        ex.printStackTrace();
-    } 
-});
+        backBtn.setOnAction(e -> {
+            System.out.println("Canceling login...");
+            
+            // 1. Safely tell the global scanner to stop
+            ScannerService.getInstance().close(); 
+            
+            // 2. Memorize the exact dimensions of the window right now
+            double currentWidth = stage.getWidth();
+            double currentHeight = stage.getHeight();
+            boolean isMaximized = stage.isMaximized();
+            
+            // 3. Spin up a fresh home screen using App's built-in start() method
+            App freshHome = new App();
+            try {
+                freshHome.start(stage); 
+                
+                // 4. Instantly lock the window back to the exact size and state it was!
+                stage.setWidth(currentWidth);
+                stage.setHeight(currentHeight);
+                stage.setMaximized(isMaximized);
+                
+            } catch (Exception ex) {
+                System.out.println("Error returning to home screen: " + ex.getMessage());
+                ex.printStackTrace();
+            } 
+        });
+
 
         // --- 2. THE LOGIN BOX ---
         VBox loginBox = new VBox(15, header, statusLabel, pinField, loginBtn, backBtn);

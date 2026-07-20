@@ -16,6 +16,9 @@ import javafx.scene.control.TableView;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Alert.AlertType;
+import javafx.scene.control.ButtonType;
 
 public class RegisteredStudentsScreen {
 
@@ -34,36 +37,84 @@ public class RegisteredStudentsScreen {
         TableView<User> table = new TableView<>();
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
 
-        TableColumn<User, String> matricCol = new TableColumn<>("Matric Number");
-        matricCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().matricNo()));
+        // 1. Matric Number Column
+TableColumn<User, String> matricCol = new TableColumn<>("Matric No");
+matricCol.setCellValueFactory(cellData -> 
+    new javafx.beans.property.SimpleStringProperty(cellData.getValue().matricNo())
+);
 
-        TableColumn<User, String> nameCol = new TableColumn<>("Name");
-        nameCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().name()));
+// 2. Name Column
+TableColumn<User, String> nameCol = new TableColumn<>("Name");
+nameCol.setCellValueFactory(cellData -> 
+    new javafx.beans.property.SimpleStringProperty(cellData.getValue().name())
+);
 
-        table.getColumns().addAll(matricCol, nameCol);
+// 3. NEW: Gender Column
+TableColumn<User, String> genderCol = new TableColumn<>("Gender");
+genderCol.setCellValueFactory(cellData -> 
+    new javafx.beans.property.SimpleStringProperty(cellData.getValue().gender())
+);
+
+// Make sure you add all three columns to your table!
+// (Assuming your TableView variable is named 'table')
+table.getColumns().setAll(matricCol, nameCol, genderCol);
 
         new Thread(() -> {
             ObservableList<User> users = DatabaseHandler.getRegisteredUsersList();
             Platform.runLater(() -> table.setItems(users));
         }).start();
 
+        // New Delete Button
+        Button btnDelete = new Button("Delete Selected Student");
+        btnDelete.getStyleClass().add("btn-danger"); // Assuming 'btn-danger' CSS class for red background
+        btnDelete.setDisable(true); // Disable by default
+
+        // Enable/Disable delete button based on table selection
+        table.getSelectionModel().selectedItemProperty().addListener((obs, oldSelection, newSelection) -> {
+            btnDelete.setDisable(newSelection == null);
+        });
+
+        // Delete button action
+        btnDelete.setOnAction(e -> {
+            User selectedUser = table.getSelectionModel().getSelectedItem();
+            if (selectedUser != null) {
+                Alert confirmationAlert = new Alert(AlertType.CONFIRMATION);
+                confirmationAlert.setTitle("Confirm Deletion");
+                confirmationAlert.setHeaderText("Delete Student Record");
+                confirmationAlert.setContentText("Are you sure you want to delete " + selectedUser.name() + " (" + selectedUser.matricNo() + ")?");
+
+                java.util.Optional<ButtonType> result = confirmationAlert.showAndWait();
+                if (result.isPresent() && result.get() == ButtonType.OK) {
+                    boolean deleted = DatabaseHandler.deleteStudent(selectedUser.matricNo());
+                    if (deleted) {
+                        // Remove from TableView's ObservableList to update UI instantly
+                        table.getItems().remove(selectedUser);
+                        Alert successAlert = new Alert(AlertType.INFORMATION);
+                        successAlert.setTitle("Success");
+                        successAlert.setHeaderText(null);
+                        successAlert.setContentText("Student " + selectedUser.name() + " deleted successfully!");
+                        successAlert.showAndWait();
+                    } else {
+                        Alert errorAlert = new Alert(AlertType.ERROR);
+                        errorAlert.setTitle("Error");
+                        errorAlert.setHeaderText(null);
+                        errorAlert.setContentText("Failed to delete student " + selectedUser.name() + " from the database.");
+                        errorAlert.showAndWait();
+                    }
+                }
+            }
+        });
+
         Button backBtn = new Button("Back");
         backBtn.getStyleClass().add("btn-neutral");
         backBtn.setOnAction(e -> {
-    System.out.println("Navigating back to Admin Menu...");
-    
-    // 1. Get the actual, live window from the click event
-    Stage activeStage = (Stage) ((javafx.scene.Node) e.getSource()).getScene().getWindow();
-    
-    // 2. Create the BRAND NEW instance of the Admin Menu
-    // (Make sure 'previousScene' matches whatever you named the variable in your constructor!)
-    AdminMenuScreen freshAdminMenu = new AdminMenuScreen(activeStage, previousScene); 
-    
-    // 3. Swap the layout using your UIHelper
-    UIHelper.changeScene(activeStage, freshAdminMenu.getView()); 
-});
+            System.out.println("Navigating back to Admin Menu...");
+            Stage activeStage = (Stage) ((javafx.scene.Node) e.getSource()).getScene().getWindow();
+            AdminMenuScreen freshAdminMenu = new AdminMenuScreen(activeStage, previousScene);
+            UIHelper.changeScene(activeStage, freshAdminMenu.getView());
+        });
 
-        VBox layout = new VBox(20, header, table, backBtn);
+        VBox layout = new VBox(20, header, table, btnDelete, backBtn); // Added btnDelete to layout
         layout.setAlignment(Pos.CENTER);
         layout.setPadding(new Insets(30));
         VBox.setVgrow(table, Priority.ALWAYS);

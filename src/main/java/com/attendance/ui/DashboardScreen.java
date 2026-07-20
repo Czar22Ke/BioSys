@@ -29,96 +29,124 @@ public class DashboardScreen {
     public Parent getView() {
         // --- LEFT PANE (Chart) ---
         Label chartHeader = new Label("Attendance Overview");
-        chartHeader.getStyleClass().add("header-label");
+chartHeader.getStyleClass().add("header-label");
 
-        Map<String, Integer> stats = DatabaseHandler.getAttendanceStats();
-        int presentCount = stats.getOrDefault("PRESENT", 0);
-        int lateCount = stats.getOrDefault("LATE", 0);
-        int checkoutCount = stats.getOrDefault("CHECK-OUT", 0);
-        int total = presentCount + lateCount + checkoutCount; 
-        if (total == 0) total = 1;
+// 1. Create the chart slices empty at first
+PieChart.Data sliceEarly = new PieChart.Data("Early", 0);
+PieChart.Data sliceLate = new PieChart.Data("Late", 0);
+PieChart.Data sliceOut = new PieChart.Data("Checked Out", 0);
 
-        PieChart.Data sliceEarly = new PieChart.Data("Early", presentCount);
-        PieChart.Data sliceLate = new PieChart.Data("Late", lateCount);
-        PieChart.Data sliceOut = new PieChart.Data("Checked Out", checkoutCount);
+javafx.collections.ObservableList<PieChart.Data> chartData = javafx.collections.FXCollections.observableArrayList(sliceEarly, sliceLate, sliceOut);
+PieChart chart = new PieChart(chartData);
+chart.setLabelsVisible(false); 
+chart.setLegendVisible(false);
 
-        ObservableList<PieChart.Data> chartData = javafx.collections.FXCollections.observableArrayList(sliceEarly, sliceLate, sliceOut);
-        PieChart chart = new PieChart(chartData);
-        chart.setLabelsVisible(false); 
-        chart.setLegendVisible(false);
+VBox legendBox = new VBox(10);
+legendBox.setAlignment(javafx.geometry.Pos.CENTER);
 
-        applyCustomColor(sliceEarly, "#2ecc71");
-        applyCustomColor(sliceLate, "#e74c3c");
-        applyCustomColor(sliceOut, "#f39c12");
+// 2. THE MAGIC: A reusable command that instantly syncs the chart with the table
+Runnable refreshOverview = () -> {
+    int presentCount = 0;
+    int lateCount = 0;
+    int checkoutCount = 0;
 
-        VBox legendBox = new VBox(10);
-        legendBox.getChildren().addAll(
-            createStatBlock("Early Students", presentCount, total, "#2ecc71"),
-            createStatBlock("Late Students", lateCount, total, "#e74c3c"),
-            createStatBlock("Checked Out", checkoutCount, total, "#f39c12")
-        );
-        legendBox.setAlignment(Pos.CENTER);
+    // THE FIX: We pull the fresh list straight from the database to avoid the "table" scope error!
+    for (com.attendance.model.AttendanceRow row : com.attendance.DatabaseHandler.getDailyReport()) {
+        if (!"---".equals(row.getTimeOut())) {
+            checkoutCount++; // If they have a Time Out, they are checked out
+        } else if ("PRESENT".equalsIgnoreCase(row.getStatus())) {
+            presentCount++;
+        } else if ("LATE".equalsIgnoreCase(row.getStatus())) {
+            lateCount++;
+        }
+    }
 
-        HBox chartContainer = new HBox(20, chart, legendBox); 
-        chartContainer.setAlignment(Pos.CENTER);
-        
-        Button backBtn = new Button("← Back to Admin");
-        backBtn.getStyleClass().add("btn-neutral");
-        
-        // CORRECTED: Uses the Parent variable 'previousView'
-        backBtn.setOnAction(e -> UIHelper.changeScene(stage, previousView));
-        
-        VBox leftPane = new VBox(20, chartHeader, chartContainer, backBtn);
-        leftPane.setPadding(new Insets(30));
-        leftPane.setAlignment(Pos.TOP_CENTER);
-        leftPane.setStyle("-fx-background-color: #f4f7f6;");
+    int total = presentCount + lateCount + checkoutCount; 
+    if (total == 0) total = 1; // Prevent division by zero in UI
+
+    // Update the visual pie slices
+    sliceEarly.setPieValue(presentCount);
+    sliceLate.setPieValue(lateCount);
+    sliceOut.setPieValue(checkoutCount);
+
+    // Rebuild the legend blocks with the new numbers
+    legendBox.getChildren().clear();
+    legendBox.getChildren().addAll(
+        createStatBlock("Early Students", presentCount, total, "#2ecc71"),
+        createStatBlock("Late Students", lateCount, total, "#e74c3c"),
+        createStatBlock("Checked Out", checkoutCount, total, "#f39c12")
+    );
+
+    // Apply your custom colors
+    applyCustomColor(sliceEarly, "#2ecc71");
+    applyCustomColor(sliceLate, "#e74c3c");
+    applyCustomColor(sliceOut, "#f39c12");
+};
+
+// 3. Run it immediately once to build the initial view
+refreshOverview.run();
+
+javafx.scene.layout.HBox chartContainer = new javafx.scene.layout.HBox(20, chart, legendBox); 
+chartContainer.setAlignment(javafx.geometry.Pos.CENTER);
+
+Button backBtn = new Button("← Back to Admin");
+backBtn.getStyleClass().add("btn-neutral");
+
+// CORRECTED: Uses the Parent variable 'previousView'
+backBtn.setOnAction(e -> UIHelper.changeScene(stage, previousView));
+
+javafx.scene.layout.VBox leftPane = new javafx.scene.layout.VBox(20, chartHeader, chartContainer, backBtn);
+leftPane.setPadding(new javafx.geometry.Insets(30));
+leftPane.setAlignment(javafx.geometry.Pos.TOP_CENTER);
+leftPane.setStyle("-fx-background-color: #f4f7f6;");
 
         // --- RIGHT PANE (Table) ---
-        Label tableHeader = new Label("Student Activity Log");
-        tableHeader.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #34495e;");
+Label tableHeader = new Label("Student Activity Log");
+tableHeader.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #34495e;");
 
-        Label tipLabel = new Label("💡 Tip: You can View student full profile.");
-        tipLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #7f8c8d; -fx-font-style: italic;");
+Label tipLabel = new Label("💡 Tip: You can View student full profile.");
+tipLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #7f8c8d; -fx-font-style: italic;");
 
-        TableView<AttendanceRow> table = new TableView<>();
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
-        
-        TableColumn<AttendanceRow, String> nameCol = new TableColumn<>("Name");
-        nameCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getName()));
-        
-        TableColumn<AttendanceRow, String> matricCol = new TableColumn<>("Matric No");
-        matricCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getMatricNo()));
+TableView<AttendanceRow> table = new TableView<>();
+table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
 
-        TableColumn<AttendanceRow, String> courseCol = new TableColumn<>("Course");
-        courseCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getCourseCode()));
-        
-        TableColumn<AttendanceRow, String> inCol = new TableColumn<>("Time In");
-        inCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getTimeIn()));
-        
-        TableColumn<AttendanceRow, String> outCol = new TableColumn<>("Time Out");
-        outCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getTimeOut()));
-        
-        TableColumn<AttendanceRow, String> statusCol = new TableColumn<>("Status");
-        statusCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getStatus()));
+TableColumn<com.attendance.model.AttendanceRow, String> nameCol = new TableColumn<>("Name");
+nameCol.setCellValueFactory(data -> data.getValue().nameProperty());
 
-        TableColumn<AttendanceRow, Void> actionCol = new TableColumn<>("Actions");
+TableColumn<com.attendance.model.AttendanceRow, String> matricCol = new TableColumn<>("Matric No");
+matricCol.setCellValueFactory(data -> data.getValue().matricNoProperty());
 
-        javafx.util.Callback<TableColumn<AttendanceRow, Void>, TableCell<AttendanceRow, Void>> cellFactory = new javafx.util.Callback<>() {
-            @Override
-            public TableCell<AttendanceRow, Void> call(final TableColumn<AttendanceRow, Void> param) {
-    return new TableCell<>() {
-        private final Button btnView = new Button("View");
-        private final Button btnDelete = new Button("Delete");
-        private final HBox pane = new HBox(10, btnView, btnDelete);
+TableColumn<com.attendance.model.AttendanceRow, String> courseCol = new TableColumn<>("Course");
+courseCol.setCellValueFactory(data -> data.getValue().courseCodeProperty());
 
-        // --- THE MAGIC INITIALIZATION BLOCK STARTS HERE ---
-        { 
-            pane.setAlignment(Pos.CENTER);
+TableColumn<com.attendance.model.AttendanceRow, String> inCol = new TableColumn<>("Time In");
+inCol.setCellValueFactory(data -> data.getValue().timeInProperty());
 
-            // --- VIEW BUTTON ---
-            btnView.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-font-size: 10px; -fx-cursor: hand;");
-            btnView.setOnAction(event -> {
-    AttendanceRow data = getTableRow().getItem();
+TableColumn<com.attendance.model.AttendanceRow, String> outCol = new TableColumn<>("Time Out");
+outCol.setCellValueFactory(data -> data.getValue().timeOutProperty());
+
+TableColumn<com.attendance.model.AttendanceRow, String> statusCol = new TableColumn<>("Status");
+
+TableColumn<com.attendance.model.AttendanceRow, Void> actionCol = new TableColumn<>("Actions");
+statusCol.setCellValueFactory(data -> data.getValue().statusProperty());
+        javafx.util.Callback<TableColumn<com.attendance.model.AttendanceRow, Void>, javafx.scene.control.TableCell<com.attendance.model.AttendanceRow, Void>> cellFactory = new javafx.util.Callback<>() {
+    @Override
+    public javafx.scene.control.TableCell<com.attendance.model.AttendanceRow, Void> call(final TableColumn<com.attendance.model.AttendanceRow, Void> param) {
+        return new javafx.scene.control.TableCell<>() {
+            
+            // 1. Create the buttons
+            private final javafx.scene.control.Button btnView = new javafx.scene.control.Button("View");
+            private final javafx.scene.control.Button btnDelete = new javafx.scene.control.Button("Delete");
+            private final javafx.scene.layout.HBox pane = new javafx.scene.layout.HBox(10, btnView, btnDelete);
+
+            {
+                
+               // -- VIEW BUTTON LOGIC --
+btnView.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-font-size: 10px; -fx-cursor: hand;");
+btnView.setOnAction(event -> {
+    // Safely grab the row data
+    com.attendance.model.AttendanceRow data = getTableView().getItems().get(getIndex());
+    
     if (data != null) {
         System.out.println("Viewing: " + data.getName());
         
@@ -127,45 +155,43 @@ public class DashboardScreen {
     }
 });
 
-            // --- DELETE BUTTON ---
-            btnDelete.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-size: 10px; -fx-cursor: hand;");
-            btnDelete.setOnAction(event -> {
-                AttendanceRow data = getTableRow().getItem();
-                if (data != null) {
-                    Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-                    
-                    // Force the alert to pop up IN FRONT of your current window
-                    alert.initOwner(btnDelete.getScene().getWindow()); 
-                    
-                    alert.setTitle("Delete Entry");
-                    alert.setHeaderText("Delete record?");
-                    alert.setContentText("Remove entry for " + data.getName() + "?");
+                // -- DELETE BUTTON LOGIC --
+                btnDelete.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-cursor: hand;");
+                btnDelete.setOnAction(event -> {
+                    com.attendance.model.AttendanceRow data = getTableView().getItems().get(getIndex());
+                    if (data != null) {
+                        javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION);
+                        alert.initOwner(btnDelete.getScene().getWindow()); 
+                        alert.setTitle("Delete Entry");
+                        alert.setHeaderText("Delete record?");
+                        alert.setContentText("Remove today's attendance for " + data.getName() + "?");
 
-                    alert.showAndWait().ifPresent(response -> {
-                        if (response == ButtonType.OK) {
-                            DatabaseHandler.deleteRecord(data.getId());
-                            getTableView().setItems(DatabaseHandler.getDailyReport()); 
-                        }
-                    });
-                }
-            });
-        } 
-        // --- THE MAGIC INITIALIZATION BLOCK ENDS HERE ---
-
-        @Override
-        public void updateItem(Void item, boolean empty) {
-            super.updateItem(item, empty);
-            if (empty || getTableRow() == null || getTableRow().getItem() == null) {
-                setGraphic(null);
-            } else {
-                setGraphic(pane);
+                        alert.showAndWait().ifPresent(response -> {
+                            if (response == javafx.scene.control.ButtonType.OK) {
+                                // Calls the new database method
+                                com.attendance.DatabaseHandler.undoLastScan(data.getMatricNo());
+                                // Refreshes the table
+                                getTableView().setItems(com.attendance.DatabaseHandler.getDailyReport()); 
+                                // 3. INSTANTLY SYNC THE CHART!
+                                refreshOverview.run();
+                            }
+                        });
+                    }
+                });
             }
-        }
-    };
-}
-        };
 
-        actionCol.setCellFactory(cellFactory);
+            @Override
+            protected void updateItem(Void item, boolean empty) {
+                super.updateItem(item, empty);
+                // If the row is empty, don't show the buttons
+                setGraphic(empty ? null : pane);
+            }
+        };
+    }
+};
+
+// Finally, apply the factory to your column
+actionCol.setCellFactory(cellFactory);
         table.getColumns().addAll(nameCol, matricCol, courseCol, inCol, outCol, statusCol, actionCol);
 
         // Context Menu
