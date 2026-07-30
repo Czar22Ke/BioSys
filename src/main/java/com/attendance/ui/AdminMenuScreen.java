@@ -39,6 +39,9 @@ public class AdminMenuScreen {
         Label sessionHeader = new Label("1. Session Setup (Required)");
         sessionHeader.setStyle("-fx-font-weight: bold; -fx-text-fill: #34495e;");
 
+        activeSessionLabel = new Label("Active: " + DatabaseHandler.getCourseCode());
+        activeSessionLabel.setStyle("-fx-text-fill: #e74c3c; -fx-font-weight: bold;");
+
         TextField courseInput = new TextField();
         courseInput.setPromptText("Ex: CSC 401");
         courseInput.setMaxWidth(150);
@@ -46,8 +49,7 @@ public class AdminMenuScreen {
         Button btnSetCourse = new Button("Set Course");
         btnSetCourse.getStyleClass().add("btn-neutral");
         
-        activeSessionLabel = new Label("Active: " + DatabaseHandler.getCourseCode());
-        activeSessionLabel.setStyle("-fx-text-fill: #e74c3c; -fx-font-weight: bold;");
+       
 
         btnSetCourse.setOnAction(e -> {
             String code = courseInput.getText().trim().toUpperCase();
@@ -59,7 +61,7 @@ public class AdminMenuScreen {
             }
         });
 
-        HBox sessionBox = new HBox(10, courseInput, btnSetCourse, activeSessionLabel);
+        HBox sessionBox = new HBox(10, activeSessionLabel, courseInput, btnSetCourse);
         sessionBox.setAlignment(Pos.CENTER);
 
         // B. TIME SETTINGS
@@ -163,15 +165,27 @@ btnLogout.setOnAction(e -> {
     // 2. Get the live window
     Stage activeStage = (Stage) ((javafx.scene.Node) e.getSource()).getScene().getWindow();
     
-    // 3. Spin up a completely fresh instance of your application root
+    // 3. Memorize the exact dimensions of the window right now!
+    double currentWidth = activeStage.getWidth();
+    double currentHeight = activeStage.getHeight();
+    boolean isMaximized = activeStage.isMaximized();
+    
+    // 4. Spin up a completely fresh instance of your application root
     App freshHome = new App();
     try {
         freshHome.start(activeStage); // App.start() handles the scene swapping automatically!
+        
+        // 5. Instantly lock the window back to the exact size and state it was
+        activeStage.setWidth(currentWidth);
+        activeStage.setHeight(currentHeight);
+        activeStage.setMaximized(isMaximized);
+        
     } catch (Exception ex) {
         System.out.println("Error returning to home screen: " + ex.getMessage());
         ex.printStackTrace();
     } 
 });
+
 
         VBox layout = new VBox(15, header, sessionHeader, sessionBox, timeHeader, timeBox, sep, btnDashboard, btnRegister, btnViewStudents, btnManual, btnEndClass, btnLogout);
         layout.setAlignment(Pos.CENTER);

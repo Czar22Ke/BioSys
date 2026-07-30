@@ -41,3 +41,8 @@ Thumbs.db
 # =========================
 reports/
 *.csv
+target/
+
+attendance_system.db
+src/main/resources/FImages/
+reports/
