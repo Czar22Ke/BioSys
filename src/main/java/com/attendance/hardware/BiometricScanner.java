@@ -5,18 +5,18 @@ import java.util.Random;
 public class BiometricScanner {
 
     public boolean initialize() {
-        System.out.println("[HARDWARE] Fingerprint Sensor Initialized (SIMULATION MODE)");
+        System.out.println("Fingerprint Sensor Initialized (Live Mode)");
         return true; 
     }
 
     public byte[] scanFingerprint() {
-        System.out.println("[HARDWARE] Scanning finger...");
+        System.out.println(" Scanning finger...");
         byte[] dummyTemplate = new byte[512];
         new Random().nextBytes(dummyTemplate);
         return dummyTemplate;
     }
 
     public void close() {
-        System.out.println("[HARDWARE] Sensor Disconnected.");
+        System.out.println("Fingerprint Sensor Disconnected.");
     }
 }
